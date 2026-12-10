@@ -468,3 +468,314 @@ export function getLeafClusterTexture(): THREE.CanvasTexture {
   cachedLeafAlpha = tex;
   return tex;
 }
+
+let cachedBark: PBRTextureSet | null = null;
+export function getBarkTextures(repeatX = 2, repeatY = 4): PBRTextureSet {
+  if (cachedBark) return cachedBark;
+
+  const size = 512;
+  const [albedoC, aCtx] = makeCanvas(size, size);
+  const [bumpC, bCtx] = makeCanvas(size, size);
+  const [roughC, rCtx] = makeCanvas(size, size);
+
+  aCtx.fillStyle = '#4f3f33';
+  aCtx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#888888';
+  bCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = '#e6e6e6';
+  rCtx.fillRect(0, 0, size, size);
+
+  // Deep vertical bark furrows and weathered ridges
+  for (let i = 0; i < 160; i++) {
+    const x = hash2(i, 61) * size;
+    const y = hash2(i, 62) * size;
+    const h = 45 + hash2(i, 63) * 140;
+    const w = 3 + hash2(i, 64) * 10;
+    const isFurrow = hash2(i, 65) > 0.42;
+
+    aCtx.strokeStyle = isFurrow
+      ? `rgba(38, 28, 21, ${0.35 + hash2(i, 66) * 0.4})`
+      : `rgba(116, 98, 82, ${0.24 + hash2(i, 66) * 0.3})`;
+    aCtx.lineWidth = w;
+    aCtx.lineCap = 'round';
+    aCtx.beginPath();
+    aCtx.moveTo(x, y);
+    aCtx.bezierCurveTo(
+      x + (hash2(i, 67) - 0.5) * 16,
+      y + h * 0.33,
+      x + (hash2(i, 68) - 0.5) * 16,
+      y + h * 0.66,
+      x + (hash2(i, 69) - 0.5) * 10,
+      y + h
+    );
+    aCtx.stroke();
+
+    const bVal = isFurrow ? 45 : 210;
+    bCtx.strokeStyle = `rgba(${bVal},${bVal},${bVal},0.55)`;
+    bCtx.lineWidth = w;
+    bCtx.lineCap = 'round';
+    bCtx.beginPath();
+    bCtx.moveTo(x, y);
+    bCtx.lineTo(x + (hash2(i, 69) - 0.5) * 10, y + h);
+    bCtx.stroke();
+  }
+
+  // Subtle lichen / bark speckles
+  for (let i = 0; i < 600; i++) {
+    const sx = hash2(i, 71) * size;
+    const sy = hash2(i, 72) * size;
+    aCtx.fillStyle = hash2(i, 73) > 0.88 ? 'rgba(130, 140, 108, 0.22)' : 'rgba(42, 32, 24, 0.18)';
+    aCtx.fillRect(sx, sy, 3 + hash2(i, 74) * 5, 4 + hash2(i, 75) * 8);
+  }
+
+  cachedBark = {
+    map: finalizeTexture(albedoC, true, repeatX, repeatY),
+    bumpMap: finalizeTexture(bumpC, false, repeatX, repeatY),
+    roughnessMap: finalizeTexture(roughC, false, repeatX, repeatY),
+  };
+  return cachedBark;
+}
+
+let cachedDeciduousBranch: THREE.CanvasTexture | null = null;
+export function getDeciduousBranchTexture(): THREE.CanvasTexture {
+  if (cachedDeciduousBranch) return cachedDeciduousBranch;
+
+  const size = 512;
+  const [canvas, ctx] = makeCanvas(size, size);
+  ctx.clearRect(0, 0, size, size);
+
+  // Woody central twig & lateral sub-twigs
+  ctx.strokeStyle = '#4c3a2b';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.moveTo(size * 0.5, size * 0.96);
+  ctx.quadraticCurveTo(size * 0.48, size * 0.55, size * 0.51, size * 0.14);
+  ctx.stroke();
+
+  const subTwigs: [number, number, number, number][] = [
+    [0.5, 0.78, 0.2, 0.58],
+    [0.5, 0.72, 0.8, 0.54],
+    [0.49, 0.55, 0.16, 0.34],
+    [0.5, 0.5, 0.84, 0.3],
+    [0.5, 0.34, 0.25, 0.16],
+    [0.51, 0.3, 0.76, 0.14],
+  ];
+
+  ctx.lineWidth = 4;
+  for (const [x0, y0, x1, y1] of subTwigs) {
+    ctx.beginPath();
+    ctx.moveTo(x0 * size, y0 * size);
+    ctx.quadraticCurveTo(
+      ((x0 + x1) * 0.5) * size,
+      ((y0 + y1) * 0.5 - 0.04) * size,
+      x1 * size,
+      y1 * size
+    );
+    ctx.stroke();
+  }
+
+  // Paint 110 individually shaped ovate leaves with midribs
+  for (let i = 0; i < 115; i++) {
+    const t = i / 115;
+    let cx: number;
+    let cy: number;
+    if (i < 40) {
+      // Along central stem
+      cx = size * (0.5 + (hash2(i, 81) - 0.5) * 0.26);
+      cy = size * (0.1 + t * 2.1 * 0.35 + hash2(i, 82) * 0.1);
+    } else {
+      const twig = subTwigs[i % subTwigs.length];
+      const u = 0.25 + hash2(i, 83) * 0.85;
+      cx = size * (twig[0] + (twig[2] - twig[0]) * u + (hash2(i, 84) - 0.5) * 0.14);
+      cy = size * (twig[1] + (twig[3] - twig[1]) * u + (hash2(i, 85) - 0.5) * 0.14);
+    }
+
+    const leafLen = 24 + hash2(i, 86) * 20;
+    const leafWid = leafLen * (0.46 + hash2(i, 87) * 0.14);
+    const angle = (hash2(i, 88) - 0.5) * Math.PI * 1.4;
+    const shade = hash2(i, 89);
+
+    // Rich botanical olive-to-emerald palette
+    const r = Math.round(78 + shade * 48);
+    const g = Math.round(126 + shade * 62);
+    const b = Math.round(52 + shade * 28);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+
+    // Leaf blade (pointed ovate silhouette)
+    ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+    ctx.beginPath();
+    ctx.moveTo(0, -leafLen * 0.55);
+    ctx.bezierCurveTo(leafWid, -leafLen * 0.15, leafWid * 0.85, leafLen * 0.42, 0, leafLen * 0.55);
+    ctx.bezierCurveTo(-leafWid * 0.85, leafLen * 0.42, -leafWid, -leafLen * 0.15, 0, -leafLen * 0.55);
+    ctx.closePath();
+    ctx.fill();
+
+    // Subtle sunlit midrib vein
+    ctx.strokeStyle = `rgba(${Math.min(255, r + 40)}, ${Math.min(255, g + 35)}, ${Math.min(255, b + 20)}, 0.55)`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, leafLen * 0.48);
+    ctx.lineTo(0, -leafLen * 0.45);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  cachedDeciduousBranch = tex;
+  return tex;
+}
+
+let cachedPineBough: THREE.CanvasTexture | null = null;
+export function getPineBoughTexture(): THREE.CanvasTexture {
+  if (cachedPineBough) return cachedPineBough;
+
+  const size = 512;
+  const [canvas, ctx] = makeCanvas(size, size);
+  ctx.clearRect(0, 0, size, size);
+
+  // Woody central bough stem (fanning from bottom center upward)
+  ctx.strokeStyle = '#533c2a';
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(size * 0.5, size * 0.96);
+  ctx.lineTo(size * 0.5, size * 0.22);
+  ctx.stroke();
+
+  const subStems: [number, number, number, number][] = [
+    [0.5, 0.8, 0.18, 0.52],
+    [0.5, 0.8, 0.82, 0.52],
+    [0.5, 0.58, 0.22, 0.3],
+    [0.5, 0.58, 0.78, 0.3],
+    [0.5, 0.38, 0.32, 0.16],
+    [0.5, 0.38, 0.68, 0.16],
+  ];
+  ctx.lineWidth = 4;
+  for (const [x0, y0, x1, y1] of subStems) {
+    ctx.beginPath();
+    ctx.moveTo(x0 * size, y0 * size);
+    ctx.lineTo(x1 * size, y1 * size);
+    ctx.stroke();
+  }
+
+  // Dense radiating clusters of crisp pine/cypress needles
+  for (let i = 0; i < 420; i++) {
+    const stem = i < 140 ? [0.5, 0.9, 0.5, 0.15] : subStems[i % subStems.length];
+    const u = hash2(i, 91);
+    const sx = size * (stem[0] + (stem[2] - stem[0]) * u);
+    const sy = size * (stem[1] + (stem[3] - stem[1]) * u);
+
+    const baseAngle = Math.atan2(stem[3] - stem[1], stem[2] - stem[0]);
+    const fan = (hash2(i, 92) - 0.5) * 1.9;
+    const ang = baseAngle + fan;
+    const len = 26 + hash2(i, 93) * 30;
+
+    const shade = hash2(i, 94);
+    const r = Math.round(42 + shade * 38);
+    const g = Math.round(88 + shade * 58);
+    const b = Math.round(48 + shade * 30);
+
+    ctx.strokeStyle = `rgb(${r}, ${g}, ${b})`;
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx + Math.cos(ang) * len, sy + Math.sin(ang) * len);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  cachedPineBough = tex;
+  return tex;
+}
+
+const plateCache = new Map<string, THREE.CanvasTexture>();
+export function getLicensePlateTexture(text: string, isEv = false): THREE.CanvasTexture {
+  const key = `${text}_${isEv ? 'ev' : 'std'}`;
+  const existing = plateCache.get(key);
+  if (existing) return existing;
+
+  const w = 256;
+  const h = 64;
+  const [canvas, ctx] = makeCanvas(w, h);
+
+  ctx.fillStyle = isEv ? '#cbe7fb' : '#f4f6f8';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = isEv ? '#1d4ed8' : '#1e293b';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(3, 3, w - 6, h - 6);
+
+  if (isEv) {
+    ctx.fillStyle = '#1e40af';
+    ctx.fillRect(8, 8, 22, h - 16);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('EV', 19, h / 2);
+  }
+
+  ctx.fillStyle = '#0f172a';
+  ctx.font = 'bold 28px "Malgun Gothic", "Noto Sans KR", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(text, isEv ? w * 0.55 : w * 0.5, h * 0.53);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  tex.needsUpdate = true;
+  plateCache.set(key, tex);
+  return tex;
+}
+
+const fabricCache = new Map<string, { map: THREE.CanvasTexture; bumpMap: THREE.CanvasTexture }>();
+export function getFabricTexture(baseColor: string): {
+  map: THREE.CanvasTexture;
+  bumpMap: THREE.CanvasTexture;
+} {
+  const existing = fabricCache.get(baseColor);
+  if (existing) return existing;
+
+  const size = 256;
+  const [albedoC, aCtx] = makeCanvas(size, size);
+  const [bumpC, bCtx] = makeCanvas(size, size);
+
+  aCtx.fillStyle = baseColor;
+  aCtx.fillRect(0, 0, size, size);
+  bCtx.fillStyle = '#808080';
+  bCtx.fillRect(0, 0, size, size);
+
+  // Fine woven textile cross-hatch
+  for (let y = 0; y < size; y += 3) {
+    aCtx.fillStyle = y % 6 === 0 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.045)';
+    aCtx.fillRect(0, y, size, 1);
+    bCtx.fillStyle = y % 6 === 0 ? '#969696' : '#6c6c6c';
+    bCtx.fillRect(0, y, size, 1);
+  }
+  for (let x = 0; x < size; x += 3) {
+    aCtx.fillStyle = x % 6 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.04)';
+    aCtx.fillRect(x, 0, 1, size);
+    bCtx.fillStyle = x % 6 === 0 ? '#909090' : '#707070';
+    bCtx.fillRect(x, 0, 1, size);
+  }
+
+  const pair = {
+    map: finalizeTexture(albedoC, true, 3, 3),
+    bumpMap: finalizeTexture(bumpC, false, 3, 3),
+  };
+  fabricCache.set(baseColor, pair);
+  return pair;
+}

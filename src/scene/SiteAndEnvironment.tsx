@@ -6,51 +6,14 @@ import {
   getAsphaltTextures,
   getConcreteTextures,
   getGrassTextures,
-  getLeafClusterTexture,
   getSoftShadowTexture,
 } from './textures';
+import { RealisticTrees } from './RealisticTrees';
 
 interface SiteAndEnvironmentProps {
   timeOfDay: TimeOfDay;
   quality: QualityTier;
 }
-
-interface TreePlacement {
-  x: number;
-  z: number;
-  scale: number;
-  rotY: number;
-  kind: 'deciduous' | 'cypress';
-  phase: number;
-}
-
-const TREE_PLACEMENTS: TreePlacement[] = [
-  // Left boundary row (matching video)
-  { x: -14.2, z: 6.2, scale: 1.05, rotY: 0.4, kind: 'deciduous', phase: 0.2 },
-  { x: -14.2, z: 1.5, scale: 0.92, rotY: 1.9, kind: 'cypress', phase: 1.1 },
-  { x: -14.2, z: -3.5, scale: 1.12, rotY: 2.7, kind: 'deciduous', phase: 2.3 },
-  { x: -14.2, z: -8.6, scale: 0.95, rotY: 0.8, kind: 'cypress', phase: 3.1 },
-  { x: -14.2, z: -13.6, scale: 1.08, rotY: 4.1, kind: 'deciduous', phase: 0.7 },
-  { x: -13.6, z: -17.6, scale: 1.0, rotY: 2.2, kind: 'deciduous', phase: 1.8 },
-
-  // Rear & right boundary row
-  { x: -7.5, z: -17.6, scale: 0.95, rotY: 1.2, kind: 'cypress', phase: 2.9 },
-  { x: -1.5, z: -17.6, scale: 1.15, rotY: 3.4, kind: 'deciduous', phase: 0.4 },
-  { x: 5.2, z: -17.6, scale: 0.96, rotY: 5.0, kind: 'cypress', phase: 1.6 },
-  { x: 11.5, z: -17.2, scale: 1.1, rotY: 0.9, kind: 'deciduous', phase: 2.5 },
-  { x: 14.5, z: -12.0, scale: 0.9, rotY: 2.1, kind: 'cypress', phase: 3.7 },
-  { x: 14.5, z: -6.5, scale: 1.14, rotY: 4.6, kind: 'deciduous', phase: 0.9 },
-  { x: 14.5, z: -1.0, scale: 0.94, rotY: 1.5, kind: 'cypress', phase: 2.0 },
-  { x: 14.5, z: 4.5, scale: 1.06, rotY: 3.8, kind: 'deciduous', phase: 3.3 },
-
-  // Across-the-road ambient trees for natural neighborhood context
-  { x: -24.0, z: 18.0, scale: 1.25, rotY: 1.1, kind: 'deciduous', phase: 1.4 },
-  { x: -10.5, z: 18.2, scale: 1.18, rotY: 2.6, kind: 'deciduous', phase: 2.7 },
-  { x: 18.0, z: 18.5, scale: 1.3, rotY: 0.3, kind: 'deciduous', phase: 0.5 },
-  { x: -24.5, z: -8.0, scale: 1.22, rotY: 3.9, kind: 'cypress', phase: 1.9 },
-  { x: -24.0, z: -22.0, scale: 1.35, rotY: 5.1, kind: 'deciduous', phase: 2.2 },
-  { x: 24.0, z: -19.0, scale: 1.28, rotY: 1.8, kind: 'deciduous', phase: 3.4 },
-];
 
 const STREETLIGHT_POSITIONS: [number, number, number][] = [
   [-12.6, 0.08, 6.8],
@@ -83,13 +46,8 @@ export function SiteAndEnvironment({ timeOfDay, quality }: SiteAndEnvironmentPro
   const grassTex = useMemo(() => getGrassTextures(28, 28), []);
   const concreteTex = useMemo(() => getConcreteTextures(5, 5), []);
   const asphaltTex = useMemo(() => getAsphaltTextures(1, 24), []);
-  const leafTex = useMemo(() => getLeafClusterTexture(), []);
   const softShadowTex = useMemo(() => getSoftShadowTexture(), []);
 
-  const trunkRef = useRef<THREE.InstancedMesh>(null);
-  const canopyOuterRef = useRef<THREE.InstancedMesh>(null);
-  const canopyTopRef = useRef<THREE.InstancedMesh>(null);
-  const cypressRef = useRef<THREE.InstancedMesh>(null);
   const grassTuftsRef = useRef<THREE.InstancedMesh>(null);
 
   const bulbMaterial = useMemo(
@@ -116,15 +74,6 @@ export function SiteAndEnvironment({ timeOfDay, quality }: SiteAndEnvironmentPro
     [softShadowTex]
   );
 
-  const deciduousTrees = useMemo(
-    () => TREE_PLACEMENTS.filter((t) => t.kind === 'deciduous'),
-    []
-  );
-  const cypressTrees = useMemo(
-    () => TREE_PLACEMENTS.filter((t) => t.kind === 'cypress'),
-    []
-  );
-
   // Near-site grass tufts (subtle 3D micro-detail around perimeter lawn)
   const tuftMatrices = useMemo(() => {
     const count = quality === 'high' ? 420 : 140;
@@ -148,58 +97,16 @@ export function SiteAndEnvironment({ timeOfDay, quality }: SiteAndEnvironmentPro
   }, [quality]);
 
   useLayoutEffect(() => {
-    const dummy = new THREE.Object3D();
     if (grassTuftsRef.current) {
       tuftMatrices.forEach((m, idx) => {
         grassTuftsRef.current!.setMatrixAt(idx, m);
       });
       grassTuftsRef.current.instanceMatrix.needsUpdate = true;
     }
+  }, [tuftMatrices]);
 
-    // Initialize tree trunks and shadows once
-    deciduousTrees.forEach((tree, idx) => {
-      if (trunkRef.current) {
-        dummy.position.set(tree.x, 1.35 * tree.scale, tree.z);
-        dummy.rotation.set(0, tree.rotY, 0);
-        dummy.scale.set(tree.scale, tree.scale, tree.scale);
-        dummy.updateMatrix();
-        trunkRef.current.setMatrixAt(idx, dummy.matrix);
-      }
-    });
-    if (trunkRef.current) trunkRef.current.instanceMatrix.needsUpdate = true;
-  }, [deciduousTrees, tuftMatrices]);
-
-  const dummy = useMemo(() => new THREE.Object3D(), []);
-  const colorHelper = useMemo(() => new THREE.Color(), []);
-
-  useLayoutEffect(() => {
-    // Organic color variation across tree canopies
-    deciduousTrees.forEach((t, idx) => {
-      colorHelper.setHSL(0.27 + (idx % 5) * 0.014, 0.42, 0.34 + (idx % 3) * 0.04);
-      canopyOuterRef.current?.setColorAt(idx, colorHelper);
-      colorHelper.setHSL(0.28 + (idx % 4) * 0.015, 0.45, 0.39 + (idx % 3) * 0.03);
-      canopyTopRef.current?.setColorAt(idx, colorHelper);
-      void t;
-    });
-    if (canopyOuterRef.current?.instanceColor)
-      canopyOuterRef.current.instanceColor.needsUpdate = true;
-    if (canopyTopRef.current?.instanceColor)
-      canopyTopRef.current.instanceColor.needsUpdate = true;
-
-    cypressTrees.forEach((t, idx) => {
-      colorHelper.setHSL(0.31 + (idx % 4) * 0.012, 0.42, 0.25 + (idx % 3) * 0.03);
-      cypressRef.current?.setColorAt(idx, colorHelper);
-      void t;
-    });
-    if (cypressRef.current?.instanceColor)
-      cypressRef.current.instanceColor.needsUpdate = true;
-  }, [deciduousTrees, cypressTrees, colorHelper]);
-
-  useFrame((state, delta) => {
-    const time = state.clock.elapsedTime;
+  useFrame((_, delta) => {
     const lerpSpeed = Math.min(1, delta * 3.5);
-
-    // Streetlight bulb & warm light pool intensity transitions
     const targetBulb = timeOfDay === 'night' ? 3.2 : timeOfDay === 'sunset' ? 1.8 : 0.1;
     const targetPool = timeOfDay === 'night' ? 0.34 : timeOfDay === 'sunset' ? 0.16 : 0.0;
     bulbMaterial.emissiveIntensity = THREE.MathUtils.lerp(
@@ -212,45 +119,6 @@ export function SiteAndEnvironment({ timeOfDay, quality }: SiteAndEnvironmentPro
       targetPool,
       lerpSpeed
     );
-
-    // Gentle realistic wind sway on instanced foliage
-    deciduousTrees.forEach((tree, idx) => {
-      const swayX = Math.sin(time * 1.15 + tree.phase) * 0.032;
-      const swayZ = Math.cos(time * 0.92 + tree.phase) * 0.025;
-
-      if (canopyOuterRef.current) {
-        dummy.position.set(tree.x, 3.2 * tree.scale, tree.z);
-        dummy.rotation.set(swayX, tree.rotY, swayZ);
-        dummy.scale.set(tree.scale * 1.05, tree.scale * 0.92, tree.scale * 1.05);
-        dummy.updateMatrix();
-        canopyOuterRef.current.setMatrixAt(idx, dummy.matrix);
-      }
-      if (canopyTopRef.current) {
-        dummy.position.set(
-          tree.x + 0.22 * tree.scale,
-          4.05 * tree.scale,
-          tree.z - 0.18 * tree.scale
-        );
-        dummy.rotation.set(swayX * 1.3, tree.rotY + 0.8, swayZ * 1.3);
-        dummy.scale.set(tree.scale * 0.78, tree.scale * 0.72, tree.scale * 0.78);
-        dummy.updateMatrix();
-        canopyTopRef.current.setMatrixAt(idx, dummy.matrix);
-      }
-    });
-    if (canopyOuterRef.current) canopyOuterRef.current.instanceMatrix.needsUpdate = true;
-    if (canopyTopRef.current) canopyTopRef.current.instanceMatrix.needsUpdate = true;
-
-    cypressTrees.forEach((tree, idx) => {
-      const sway = Math.sin(time * 1.05 + tree.phase) * 0.024;
-      if (cypressRef.current) {
-        dummy.position.set(tree.x, 2.5 * tree.scale, tree.z);
-        dummy.rotation.set(sway, tree.rotY, sway * 0.7);
-        dummy.scale.set(tree.scale, tree.scale, tree.scale);
-        dummy.updateMatrix();
-        cypressRef.current.setMatrixAt(idx, dummy.matrix);
-      }
-    });
-    if (cypressRef.current) cypressRef.current.instanceMatrix.needsUpdate = true;
   });
 
   // Lane dash coordinates
@@ -262,15 +130,6 @@ export function SiteAndEnvironment({ timeOfDay, quality }: SiteAndEnvironmentPro
     () => Array.from({ length: 24 }, (_, i) => -96 + i * 8.5),
     []
   );
-
-  // Hedge strip positions along building base & site fence
-  const hedgeStrips: { pos: [number, number, number]; size: [number, number, number] }[] = [
-    { pos: [-5.75, 0.38, 5.2], size: [9.8, 0.62, 0.65] },
-    { pos: [-11.55, 0.38, -4.5], size: [0.65, 0.62, 18.0] },
-    { pos: [-13.2, 0.35, -3.5], size: [0.45, 0.55, 22.0] },
-    { pos: [0.0, 0.35, -16.1], size: [26.0, 0.55, 0.45] },
-    { pos: [13.2, 0.35, -4.0], size: [0.45, 0.55, 22.0] },
-  ];
 
   return (
     <group name="site-environment">
@@ -409,7 +268,6 @@ export function SiteAndEnvironment({ timeOfDay, quality }: SiteAndEnvironmentPro
           <mesh position={[0, 4.35, 0]} material={bulbMaterial}>
             <sphereGeometry args={[0.11, 10, 8]} />
           </mesh>
-          {/* Warm ground light pool at sunset/night (no expensive 10 shadow-casting pointLights) */}
           <mesh
             position={[0, 0.025, 0]}
             rotation={[-Math.PI / 2, 0, 0]}
@@ -440,82 +298,8 @@ export function SiteAndEnvironment({ timeOfDay, quality }: SiteAndEnvironmentPro
         </>
       )}
 
-      {/* ==================== HEDGES & INSTANCED ORGANIC TREES ==================== */}
-      {hedgeStrips.map((h, i) => (
-        <mesh key={`hedge-${i}`} position={h.pos} castShadow receiveShadow>
-          <boxGeometry args={h.size} />
-          <meshStandardMaterial color="#3c5a32" roughness={0.92} />
-        </mesh>
-      ))}
-
-      {/* Tree Trunks */}
-      <instancedMesh
-        ref={trunkRef}
-        args={[undefined, undefined, deciduousTrees.length]}
-        castShadow
-        receiveShadow
-      >
-        <cylinderGeometry args={[0.11, 0.19, 2.7, 8]} />
-        <meshStandardMaterial color="#4e3d30" roughness={0.92} />
-      </instancedMesh>
-
-      {/* Deciduous Multi-Cluster Leafy Canopies */}
-      <instancedMesh
-        ref={canopyOuterRef}
-        args={[undefined, undefined, deciduousTrees.length]}
-        castShadow
-        receiveShadow
-      >
-        <icosahedronGeometry args={[1.45, 2]} />
-        <meshStandardMaterial
-          map={leafTex}
-          alphaTest={0.28}
-          roughness={0.86}
-          side={THREE.DoubleSide}
-        />
-      </instancedMesh>
-      <instancedMesh
-        ref={canopyTopRef}
-        args={[undefined, undefined, deciduousTrees.length]}
-        castShadow
-        receiveShadow
-      >
-        <icosahedronGeometry args={[1.35, 2]} />
-        <meshStandardMaterial
-          map={leafTex}
-          alphaTest={0.28}
-          roughness={0.84}
-          side={THREE.DoubleSide}
-        />
-      </instancedMesh>
-
-      {/* Tapered Organic Evergreen / Cypress Trees */}
-      <instancedMesh
-        ref={cypressRef}
-        args={[undefined, undefined, cypressTrees.length]}
-        castShadow
-        receiveShadow
-      >
-        <coneGeometry args={[0.92, 4.6, 10]} />
-        <meshStandardMaterial roughness={0.88} />
-      </instancedMesh>
-
-      {/* Soft Contact Shadows beneath Trees */}
-      {TREE_PLACEMENTS.map((tree, idx) => (
-        <mesh
-          key={`tshad-${idx}`}
-          position={[tree.x, 0.02, tree.z]}
-          rotation={[-Math.PI / 2, 0, 0]}
-        >
-          <planeGeometry args={[3.4 * tree.scale, 3.4 * tree.scale]} />
-          <meshBasicMaterial
-            map={softShadowTex}
-            transparent
-            opacity={timeOfDay === 'night' ? 0.18 : 0.42}
-            depthWrite={false}
-          />
-        </mesh>
-      ))}
+      {/* ==================== BOTANICAL TREES & ORGANIC SHRUBS ==================== */}
+      <RealisticTrees timeOfDay={timeOfDay} quality={quality} />
 
       {/* Instanced 3D Lawn Grass Tufts */}
       {tuftMatrices.length > 0 && (
