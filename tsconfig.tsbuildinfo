@@ -1,0 +1,1 @@
+{"root":["./src/app.tsx","./src/main.tsx","./src/types.ts","./src/components/hudoverlay.tsx","./src/scene/camerarig.tsx","./src/scene/environmentrig.tsx","./src/scene/modelloader.tsx","./src/scene/postfx.tsx","./src/scene/siteandenvironment.tsx","./src/scene/solarbuilding.tsx","./src/scene/trafficsystem.tsx","./src/scene/shaders.ts","./src/scene/textures.ts"],"version":"5.9.3"}
